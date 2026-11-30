@@ -3,6 +3,15 @@
 set -Eeuo pipefail
 workload_dir=$(mktemp -d /tmp/vps-linux-workload.XXXXXXXX)
 cleanup() {
+    local status=$?
+    if (( status != 0 )); then
+        echo 'Compose workload diagnostics:' >&2
+        sudo -n docker compose -f "$workload_dir/compose.yaml" ps --all >&2 || true
+        sudo -n docker compose -f "$workload_dir/compose.yaml" logs --no-color --tail 100 >&2 || true
+        for id in $(sudo -n docker compose -f "$workload_dir/compose.yaml" ps -aq 2>/dev/null || true); do
+            sudo -n docker inspect -f '{{json .State.Health}}' "$id" >&2 || true
+        done
+    fi
     sudo -n docker compose -f "$workload_dir/compose.yaml" down --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -rf -- "$workload_dir"
     rm -f /tmp/vps-linux-compose-workload.tar
