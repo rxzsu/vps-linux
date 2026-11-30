@@ -62,3 +62,6 @@ __pycache__/
 /vpsctl/target/
 
 /vpsctl/dist/
+
+# Local project context; keep business notes out of the public repository
+/docs/procoaching-profile.md

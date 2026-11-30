@@ -84,15 +84,31 @@ class WorkflowPublication(unittest.TestCase):
         self.assertEqual(inputs['publish_release']['default'], 'false')
         self.assertEqual(workflow['permissions']['contents'], 'read')
         self.assertEqual(workflow['jobs']['build-and-boot']['permissions']['contents'], 'read')
+        self.assertEqual(workflow['jobs']['build-and-boot']['permissions']['attestations'], 'write')
+        self.assertEqual(workflow['jobs']['build-and-boot']['permissions']['artifact-metadata'], 'write')
         publish = workflow['jobs']['publish']
         self.assertEqual(publish['needs'], 'build-and-boot')
         self.assertEqual(publish['permissions']['contents'], 'write')
+        self.assertNotIn('id-token', publish['permissions'])
         for required in ('workflow_dispatch', 'inputs.publish_release', 'inputs.build_and_boot', 'inputs.online_tests', 'refs/heads/main'):
             self.assertIn(required, publish['if'])
         self.assertEqual(publish['concurrency']['cancel-in-progress'], 'false')
         download = next(step for step in publish['steps'] if step.get('uses', '').startswith('actions/download-artifact@'))
         self.assertIn('needs.build-and-boot.outputs.image_artifact_id', download['with']['artifact-ids'])
         self.assertEqual(download['with']['digest-mismatch'], 'error')
+
+    def test_tested_bundle_is_attested_before_upload(self):
+        workflow = yaml.load((ROOT / '.github/workflows/validate-build-system.yml').read_text(), Loader=yaml.BaseLoader)
+        steps = workflow['jobs']['build-and-boot']['steps']
+        stage = next(i for i, step in enumerate(steps) if step.get('name') == 'Stage successfully tested image bundle')
+        attest = next(i for i, step in enumerate(steps) if step.get('name') == 'Attest tested bundle artifacts')
+        upload = next(i for i, step in enumerate(steps) if step.get('id') == 'upload_image')
+        self.assertLess(stage, attest)
+        self.assertLess(attest, upload)
+        self.assertEqual(steps[attest]['uses'], 'actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6')
+        self.assertEqual(steps[attest]['with']['subject-path'], 'ci-artifacts/*')
+        self.assertIn('inputs.upload_image || inputs.publish_release', steps[attest]['if'])
+        self.assertFalse(any('gh attestation sign' in step.get('run', '') for step in workflow['jobs']['publish']['steps']))
 
     def test_publication_forces_transfer_even_when_download_checkbox_off(self):
         workflow = yaml.load((ROOT / '.github/workflows/validate-build-system.yml').read_text(), Loader=yaml.BaseLoader)
