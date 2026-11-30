@@ -97,6 +97,8 @@ This opt-in mode needs guest Internet access to NTP servers and Docker Hub. It r
 
 The extended VM mode has not been executed in the managed authoring environment. The owner reported a successful local build on Zorin and a passing extended run covering actual NTP synchronization, Docker Hub pulls, an HTTP workload, reboot with persistent identities and no failed units. The offline two-instance smoke checks also passed. These results are owner-reported; the managed cloud environment did not boot the image. See [validation status](validation.md).
 
+The extended `--release-check` also runs `tests/verify-compose-workload.sh` in instance A. This disposable frontend/API/worker stack builds from `tests/workload/`, exposes only a loopback frontend port, keeps API and worker on an internal network, applies per-container memory/CPU limits and bounded image-wide Docker logs, and stores sample events in a named SQLite volume. The check verifies readiness ordering, HTTP response, worker writes, SQLite online backup and restore, lack of host port bindings for internal services, and data retention across Compose teardown/recreation. It removes the stack and named volume on exit. This is a guest workload acceptance test, not a production deployment template; it needs Docker Hub access and adds image-pull/build time.
+
 ## One-command v0.3 local build and acceptance
 
 On the Zorin/Noble host prepared for v0.2, install the additional integrity-test tools and run:

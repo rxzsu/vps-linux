@@ -1,0 +1,53 @@
+services:
+  api:
+    build: .
+    command: ["python", "/app/app.py"]
+    environment:
+      ROLE: api
+      DB_PATH: /data/workload.sqlite3
+    volumes:
+      - app-data:/data
+    networks: [app-net]
+    mem_limit: 128m
+    cpus: 0.50
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8081/health', timeout=2).status == 200"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 3s
+  worker:
+    build: .
+    command: ["python", "/app/app.py"]
+    environment:
+      ROLE: worker
+      DB_PATH: /data/workload.sqlite3
+    volumes:
+      - app-data:/data
+    networks: [app-net]
+    mem_limit: 128m
+    cpus: 0.25
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+  frontend:
+    build: .
+    command: ["python", "/app/app.py"]
+    environment:
+      ROLE: frontend
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks: [app-net]
+    mem_limit: 128m
+    cpus: 0.25
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+networks:
+  app-net:
+    internal: true
+volumes:
+  app-data:

@@ -6,7 +6,7 @@ PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 # shellcheck source=tests/ssh-readiness.sh
 source "$PROJECT_DIR/tests/ssh-readiness.sh"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    printf 'Usage: ./tests/smoke-test.sh IMAGE.qcow2 [--accel auto|kvm|tcg] [--release-check]\nRelease checks additionally require guest Internet/NTP access and test reboot.\n'; exit 0
+    printf 'Usage: ./tests/smoke-test.sh IMAGE.qcow2 [--accel auto|kvm|tcg] [--release-check]\nRelease checks need guest Internet/NTP access and test online services, a disposable Compose stack and reboot.\n'; exit 0
 fi
 [[ $# -gt 0 ]] || { echo 'Use smoke-test.sh --help' >&2; exit 1; }
 input_image=$1
@@ -112,6 +112,7 @@ work = pathlib.Path(sys.argv[1])
 with tarfile.open(work / 'container.tar', 'w') as archive:
     archive.add(sys.argv[2], arcname='busybox', recursive=False)
 PY
+tar -C "$PROJECT_DIR/tests/workload" -cf "$work/compose-workload.tar" .
 for instance in a b; do
     hostname="vps-linux-smoke-$instance"
     # Instance B starts 2 GiB larger to exercise cloud-init growpart/resize_rootfs.
@@ -175,6 +176,9 @@ GUEST_LOG_CHECK
     if (( release_check )) && [[ $instance == a ]]; then
         echo 'Release checks: NTP synchronization, registry and HTTP workload...'
         timeout 900 ssh "${ssh_opts[@]}" debian@127.0.0.1 'bash -s' < "$PROJECT_DIR/tests/verify-online-guest.sh"
+        echo 'Release checks: disposable Compose application workload...'
+        timeout 30 ssh "${ssh_opts[@]}" debian@127.0.0.1 'cat > /tmp/vps-linux-compose-workload.tar' < "$work/compose-workload.tar"
+        timeout 600 ssh "${ssh_opts[@]}" debian@127.0.0.1 'bash -s' < "$PROJECT_DIR/tests/verify-compose-workload.sh"
         boot_before=$(timeout 30 ssh "${ssh_opts[@]}" debian@127.0.0.1 'cat /proc/sys/kernel/random/boot_id')
         [[ $boot_before =~ ^[a-f0-9-]{36}$ ]] || { echo 'Invalid pre-reboot boot ID' >&2; exit 1; }
         echo 'Release checks: rebooting disposable instance...'

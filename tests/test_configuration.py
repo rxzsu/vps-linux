@@ -60,6 +60,22 @@ class Policy(unittest.TestCase):
         self.assertEqual(config['log-opts'], {'max-size': '10m', 'max-file': '3'})
         self.assertNotIn('hosts', config)  # Do not expose unauthenticated TCP Docker API.
 
+    def test_disposable_compose_workload_policy(self):
+        config = yaml.safe_load((ROOT / 'tests/workload/compose.yaml').read_text())
+        services = config['services']
+        self.assertEqual(set(services), {'frontend', 'api', 'worker'})
+        self.assertTrue(config['networks']['app-net']['internal'])
+        self.assertEqual(services['frontend']['ports'], ['127.0.0.1:18080:8080'])
+        for name in ('api', 'worker'):
+            self.assertNotIn('ports', services[name])
+        for service in services.values():
+            self.assertTrue(service['restart'])
+            self.assertIn('mem_limit', service)
+            self.assertIn('cpus', service)
+        self.assertIn('healthcheck', services['api'])
+        self.assertEqual(services['worker']['depends_on']['api']['condition'], 'service_healthy')
+        self.assertIn('app-data', config['volumes'])
+
     def test_journald_limits(self):
         settings = {}
         for line in (ROOT / 'configs/systemd/journald.conf.d/99-vps-linux.conf').read_text().splitlines():
