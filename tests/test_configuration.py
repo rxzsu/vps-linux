@@ -73,6 +73,7 @@ class Policy(unittest.TestCase):
             self.assertIn('mem_limit', service)
             self.assertIn('cpus', service)
         self.assertIn('healthcheck', services['api'])
+        self.assertEqual(services['api']['healthcheck']['timeout'], '10s')
         self.assertEqual(services['worker']['depends_on']['api']['condition'], 'service_healthy')
         self.assertIn('app-data', config['volumes'])
 

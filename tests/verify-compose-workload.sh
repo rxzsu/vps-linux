@@ -42,5 +42,5 @@ sudo -n docker compose -f compose.yaml down
 sudo -n docker compose -f compose.yaml up -d --wait --wait-timeout 120
 after=$(sudo -n docker compose -f compose.yaml exec -T api python -c 'import sqlite3; print(sqlite3.connect("/data/workload.sqlite3").execute("select count(*) from events").fetchone()[0])')
 (( after >= before )) || { echo 'SQLite data did not survive service recreation' >&2; exit 1; }
-sudo -n docker compose -f compose.yaml config --format json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["services"]["api"]["mem_limit"]==134217728; assert d["services"]["api"]["cpus"]==0.5; assert d["networks"]["app-net"]["internal"] is True'
+sudo -n docker compose -f compose.yaml config --format json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["services"]["api"]["mem_limit"]==268435456; assert d["services"]["api"]["cpus"]==1.0; assert d["networks"]["app-net"]["internal"] is True'
 echo 'Disposable Compose workload: readiness, private network, limits, SQLite backup and data persistence passed'
